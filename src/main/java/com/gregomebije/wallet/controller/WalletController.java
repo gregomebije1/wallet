@@ -27,13 +27,7 @@ import com.gregomebije.wallet.dto.Models.*;
 @Tag(name = "Wallet Operations", description = "deposit, transfer, purchase view transactions")   
 public class WalletController {
 
-    //{"book": "wallet", "memo": "Deposit captured", 
-    // "lines": [
-    //  {"debit": 30300, "credit": 0, "account": "W300", "sub_ref": null}, 
-    // {"debit": 0, "credit": 30000, "account": "W100", "sub_ref": "cd369254-ffd9-47ff-bbd8-c9ef5a8e4b09"}, 
-    // {"debit": 0, "credit": 300, "account": "W200", "sub_ref": null}]}
-    
-    private final WalletService walletService;
+     private final WalletService walletService;
     
     public WalletController(WalletService walletService) 
     { 

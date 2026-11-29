@@ -22,8 +22,7 @@ public final class Models {
         ROLE_ADMIN
     }
 
-    //Ledger DTOs
-    public enum LedgerLineType { DEBIT, CREDIT }
+    //Ledger DTO
     public enum AccountType { 
           ASSET, LIABILITY, EQUITY, REVENUE, EXPENSE;
           
@@ -32,13 +31,33 @@ public final class Models {
                return this == ASSET || this == EXPENSE;
           }
     }
-    public record CreateAccountRequest (  String accountNumber,  String name,  AccountType type,  String currency ) {}
-    public record CreateTransactionRequest ( String description,  String idempotencyKey,  List<LedgerLine> lines ) {}
+ 
+    
+    //Onboarding
+    public record CreateUserRequest (String email, String password) {}
+    public record CreateLedgerUserRequest (String email,  String password,  String firstName,  String lastName ) {}
+   
+    public record LoginRequest (  String tenantId,  String email,  String password ) {}
+    public record LoginResponse (  String accessToken ) {}
+    public record WalletLoginRequest (  String email,  String password ) {}
+    public record CreateTenantRequest (  String email, String tenantId,  String tenantName ) {}
+    
+    
+    public record CreateAccountRequest (  String accountCode,  String name,  AccountType type,  String currency ) {}
 
+    public record CreateLedgerRequest (
+        String memo,  
+        String idempotencyKey,  
+        List<LedgerLine> lines ) {}
+ 
     // A line may carry a sub_ref: the customer wallet Id or merchant id
     // That gives per-customer balances inside one account (a sub-ledger) 
     // without creating an account per customer.
-    public record LedgerLine(UUID accountId, String subRef, LedgerLineType ledgerLineType,  long debit, long credit) {}
+    public record LedgerLine(
+        String accountId, 
+        String subRef, 
+        long debit, 
+        long credit) {}
 
     //Types
     public enum ComplianceTier { TIER_1, TIER_2, TIER_3};
@@ -57,15 +76,7 @@ public final class Models {
         ErrorMessage error 
     ) {}
    
-
-    //Onboarding
-    public record CreateUserRequest (String email, String password) {}
-    public record LoginRequest (  String tenantId,  String email,  String password ) {}
-    public record LoginResponse (  String accessToken ) {}
-
-    public record WalletLoginRequest (  String email,  String password ) {}
-    
-    //Transactions
+  //Transactions
     public record DepositRequest(
                 @NotBlank String walletId, 
                 @NotNull long amount,

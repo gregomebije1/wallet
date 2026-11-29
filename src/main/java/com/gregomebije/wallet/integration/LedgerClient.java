@@ -21,10 +21,13 @@ public class LedgerClient {
         this.ledgerRestClient = ledgerRestClient;
     }
 
-    public String registerUser(CreateUserRequest request) {
+    public String registerUser(CreateLedgerUserRequest request) {
         return post("/api/v1/onboarding/user", request, null);
     }
-    
+    public String registerTenant(CreateTenantRequest request) {
+        return post("/api/v1/onboarding/tenant", request, null);
+    }
+
     public String login(LoginRequest request) {
         LoginResponse response = ledgerRestClient.post()
                 .uri("/api/v1/onboarding/login")
@@ -40,11 +43,11 @@ public class LedgerClient {
     }
 
     public String createAccount(String token, CreateAccountRequest request) {
-        return post("/api/v1/ledgers/accounts", request, token);
+        return post("/api/v1/ledger/accounts", request, token);
     }
 
-    public String postTransaction(String token, CreateTransactionRequest request) {
-        return post("/api/v1/ledgers/transactions", request, token);
+    public String postTransaction(String token, CreateLedgerRequest request) {
+        return post("/api/v1/ledger/entries", request, token);
     }
 
     private String post(String uri, Object body, String token) {
@@ -60,4 +63,6 @@ public class LedgerClient {
                 .retrieve()
                 .body(String.class);
     }
+
+
 }

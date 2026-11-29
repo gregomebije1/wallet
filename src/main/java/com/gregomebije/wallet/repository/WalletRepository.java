@@ -71,26 +71,42 @@ public class WalletRepository {
                 .single();
     }
 
-    public String captureDeposit(String idempotencyKey, String chargeId) {
-        return jdbcClient.sql("SELECT fn_capture_deposit(:msgId, :chargeId)")
-                .param("msgId", UUID.fromString(idempotencyKey))
-                .param("chargeId", UUID.fromString(chargeId))
-                .query(String.class)
-                .single(); // Returns "CAPTURED" or "DUPLICATE"
-    }
+    public String captureDeposit(
+        String idempotencyKey, 
+        String chargeId, 
+        String fund_receivable, 
+        String cust_avail, 
+        String fee_revenue) {
 
-    public String settleGateway(String idempotencyKey, String chargeId, long gross, long fee, long net) {
-        String sql = "SELECT fn_settle_gateway(:msgId, :chargeId, :gross, :fee, :net)";
-
-        return jdbcClient.sql(sql)
+        return jdbcClient.sql("SELECT fn_capture_deposit(:msgId, :chargeId, :fund_receivable, :cust_avail, :fee_revenue)")
             .param("msgId", UUID.fromString(idempotencyKey))
             .param("chargeId", UUID.fromString(chargeId))
-            .param("gross", gross)
-            .param("fee", fee)
-            .param("net", net)
+            .param("fund_receivable", fund_receivable)
+            .param("cust_avail", cust_avail)
+            .param("fee_revenue", fee_revenue)
             .query(String.class)
-            .single(); // Returns "SETTLED" or "DUPLICATE"
-}
+            .single(); // Returns "CAPTURED" or "DUPLICATE"
+    }
 
+    public String gatewaySettlement(String idempotencyKey, 
+            String chargeId, 
+            long gross, 
+            long fee, 
+            long net, 
+            String settlement_bank,
+            String gateway_fees_expense,
+            String funding_receivable) {
+            
+            String sql = "SELECT fn_gateway_settlement(:msgId, :chargeId, :gross, :fee, :net, :settlement_bank, :gateway_fees_expense, :funding_receivable)";
+
+            return jdbcClient.sql(sql)
+                .param("msgId", UUID.fromString(idempotencyKey))
+                .param("chargeId", UUID.fromString(chargeId))
+                .param("gross", gross)
+                .param("fee", fee)
+                .param("net", net)
+                .query(String.class)
+                .single(); // Returns "SETTLED" or "DUPLICATE"
+    }
 
 }

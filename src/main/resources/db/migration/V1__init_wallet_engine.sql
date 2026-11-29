@@ -33,6 +33,7 @@ CREATE TABLE accounts (
     id UUID PRIMARY KEY DEFAULT uuid_generate_v4(),
     account_id VARCHAR(64) NOT NULL,
     name VARCHAR(255) NOT NULL,
+    account_code VARCHAR(64),
     type account_type NOT NULL,
     currency VARCHAR(3) NOT NULL, -- ISO 4217 Currency Code (e.g., 'GBP')
     is_active BOOLEAN NOT NULL DEFAULT TRUE,
@@ -157,15 +158,16 @@ CREATE TABLE IF NOT EXISTS inbox (
     received_at TIMESTAMPTZ NOT NULL DEFAULT now()
 );
 
-CREATE FUNCTION eline(account TEXT, sub_ref UUID, debit BIGINT, credit BIGINT) RETURNS JSONB
+CREATE FUNCTION eline(accountId TEXT, subRef UUID, debit BIGINT, credit BIGINT) RETURNS JSONB
 LANGUAGE sql IMMUTABLE AS $$
-  SELECT jsonb_build_object('account', account, 'sub_ref', sub_ref, 'debit', debit, 'credit', credit)  $$;
+  SELECT jsonb_build_object('accountId', accountId, 'subRef', subRef, 'debit', debit, 'credit', credit)  $$;
 
-CREATE FUNCTION enqueue_entry(entry_id UUID, book TEXT, memo TEXT, lines JSONB[]) RETURNS void
+CREATE FUNCTION enqueue_entry(idempotencyKey UUID, tenantId TEXT, memo TEXT, lines JSONB[]) RETURNS void
 LANGUAGE sql AS $$
   INSERT INTO outbox (target, path, idempotency_key, body)
-  VALUES ('ledger', '/ledger/v1/entries', entry_id,
-          jsonb_build_object('entry_id', entry_id, 'book', book, 'memo', memo, 'lines', to_jsonb(lines))) $$;
+  VALUES ('ledger', '/api/v1/ledger/entries', idempotencyKey,
+          jsonb_build_object('idempotencyKey', idempotencyKey, 'tenantId', tenantId, 'memo', memo, 'lines', to_jsonb(lines))) $$;
+
 
 
 SELECT proname, pg_get_function_arguments(oid) FROM pg_proc WHERE proname = 'fn_capture_deposit';
@@ -220,9 +222,13 @@ $$;
 --    300);
 
 -----------------------------
+DROP FUNCTION IF EXISTS fn_capture_deposit;
 CREATE OR REPLACE FUNCTION fn_capture_deposit(
     p_msg_id UUID,       -- From Idempotency-Key header (e.g. e0000000-...-0001)
-    p_charge_id UUID     -- From body.charge_id (e.g. d0000000-...-0001) -> Changed from VARCHAR to UUID
+    p_charge_id UUID,     -- From body.charge_id (e.g. d0000000-...-0001) 
+    fund_receivable_acc_id VARCHAR(64),
+    cust_avail_acc_id VARCHAR(64),
+    fee_revenue_acc_id VARCHAR(64)
 )
 RETURNS TEXT
 LANGUAGE plpgsql
@@ -268,9 +274,9 @@ BEGIN
         'wallet',
         'Deposit captured',
         ARRAY[
-            eline('W300', NULL, v_amount + v_fee, 0),
-            eline('W100', v_wallet_id, 0, v_amount),
-            eline('W200', NULL, 0, v_fee)
+            eline(fund_receivable_acc_id, NULL, v_amount + v_fee, 0),
+            eline(cust_avail_acc_id, v_wallet_id, 0, v_amount),
+            eline(fee_revenue_acc_id, NULL, 0, v_fee)
         ]
     );
 
@@ -287,12 +293,16 @@ $$;
 --);
 
 -------
-CREATE OR REPLACE FUNCTION fn_settle_gateway(
+DROP FUNCTION IF EXISTS fn_gateway_settlement;
+CREATE OR REPLACE FUNCTION fn_gateway_settlement(
     p_msg_id UUID,       -- From Idempotency-Key header (:msg2) -> also used as entry_id
     p_charge_id UUID,    -- From body.charge_id ("d0000000-...-0001")
     p_gross BIGINT,      -- From body.gross (10300)
     p_fee BIGINT,        -- From body.fee (150)
-    p_net BIGINT         -- From body.net (10150)
+    p_net BIGINT,         -- From body.net (10150)
+    settlement_bank VARCHAR(64), 
+    gateway_fees_expense VARCHAR(64), 
+    funding_receivable VARCHAR(64)
 )
 RETURNS TEXT
 LANGUAGE plpgsql
@@ -319,9 +329,9 @@ BEGIN
         'wallet',
         'Gateway settlement',
         ARRAY[
-            eline('W010', NULL, p_net, 0),
-            eline('W210', NULL, p_fee, 0),
-            eline('W300', NULL, 0, p_gross)
+            eline(settlement_bank, NULL, p_net, 0),
+            eline(gateway_fees_expense, NULL, p_fee, 0),
+            eline(funding_receivable, NULL, 0, p_gross)
         ]
     );
 

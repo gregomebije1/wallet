@@ -32,6 +32,9 @@ public class Account {
     @Column(name = "name", nullable = false)
     private String name;
 
+    @Column(name = "account_code")
+    private String accountCode;
+
     @Enumerated(EnumType.STRING)
     @JdbcTypeCode(SqlTypes.NAMED_ENUM)
     @Column(name = "type", columnDefinition = "account_type")

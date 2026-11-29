@@ -48,7 +48,8 @@ public class AuthenticationService {
     private final ServiceProviderRepository serviceProviderRepository;
     private final JwtService jwtService;
 	private final AuthenticationManager authenticationManager;
-   
+    private final String ledgerServiceEmail;
+    private final String ledgerServicePassword;
 
     private static final Logger logger = LoggerFactory.getLogger(AuthenticationService.class);
 
@@ -68,7 +69,10 @@ public class AuthenticationService {
             @Value("${services.gateway.charges.url}") String gatewayChargesUrl,
             ServiceProviderRepository serviceProviderRepository,
             JwtService jwtService, 
-            AuthenticationManager authenticationManager) {
+            AuthenticationManager authenticationManager,
+            @Value("${services.ledger.email}") String ledgerServiceEmail,
+            @Value("${services.ledger.password}") String ledgerServicePassword
+            ) {
         this.outboxRepository = outboxRepository;
         this.accountRepository = accountRepository;
         this.inboxRepository = inboxRepository;
@@ -85,12 +89,19 @@ public class AuthenticationService {
         this.serviceProviderRepository = serviceProviderRepository;
         this.jwtService = jwtService;
 		this.authenticationManager = authenticationManager;
+        this.ledgerServiceEmail = ledgerServiceEmail;
+        this.ledgerServicePassword = ledgerServicePassword;
         
     }
 
     @Transactional
     public String setup() {
-        String token = ledgerTokenService.getTokenForTenant(this.ledgerServiceTenantId).toString();
+
+        ledgerClient.registerUser(new CreateLedgerUserRequest(ledgerServiceEmail, ledgerServicePassword, ".", "."));
+        ledgerClient.registerTenant(new CreateTenantRequest(ledgerServiceEmail, ledgerServiceTenantId, "Mangital ltd"));
+        String token = ledgerClient.login(new LoginRequest(ledgerServiceTenantId, ledgerServiceEmail, "password"));
+
+        //String token = ledgerTokenService.getTokenForTenant(this.ledgerServiceTenantId).toString();
 
         List<CreateAccountRequest> specs = List.of(
             new CreateAccountRequest("W010", "Settlement Bank", AccountType.ASSET, "USD"),
@@ -118,6 +129,7 @@ public class AuthenticationService {
                 Account account = Account.builder()
                     .accountId(rawId)
                     .name(spec.name())
+                    .accountCode(spec.accountCode())
                     .type(spec.type())
                     .currency(spec.currency())
                     .isActive(true)
@@ -135,7 +147,7 @@ public class AuthenticationService {
     }
 
     @Transactional
-    public String register(CreateUserRequest request) throws RuntimeException {
+    public String registerUser(CreateUserRequest request) throws RuntimeException {
          if (userRepository.existsByEmail(request.email())) {
             throw new IllegalArgumentException("Email already exists");
         }
@@ -158,9 +170,10 @@ public class AuthenticationService {
 
     @Transactional(readOnly = true)
     public LoginResponse login(WalletLoginRequest request) throws IllegalArgumentException {
-        /*User user = userRepository.findByEmail(request.email())
+        User user = userRepository.findByEmail(request.email())
             .orElseThrow(() -> new IllegalArgumentException("Invalid credentials"));
 
+        /*
         if (!passwordEncoder.matches(request.password(), user.getPasswordHash())) {
             throw new IllegalArgumentException("Invalid credentials");
         }

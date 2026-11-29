@@ -96,9 +96,9 @@ public class OutboxPoller {
     }
 
     private void dispatchToLedger(Outbox message) {
-        CreateTransactionRequest request = jsonMapper.convertValue(
+        CreateLedgerRequest request = jsonMapper.convertValue(
                 message.getBody(),
-                CreateTransactionRequest.class
+                CreateLedgerRequest.class
         );
 
         String token = ledgerTokenService.getTokenForTenant(tenantId);

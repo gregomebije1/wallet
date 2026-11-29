@@ -10,9 +10,9 @@
 
 Wallet Engine is a Java backend project exploring the design of a customer-facing orchestration service for digital financial transactions.
 
-The service coordinates wallet operations across a distributed double-entry ledger, payment and settlement services, and external providers. Rather than maintaining the authoritative financial balance locally, the wallet service delegates financial posting and balance integrity to the ledger service.
+The service coordinates wallet operations across a distributed double-entry ledger, payment and settlement services, and external providers. Rather than maintaining the authoritative financial balance locally, the wallet service delegates financial posting and balance integrity to the ledger service [gregomebije1/double_entry_ledger](https://github.com/gregomebije1/double_entry_ledger). The project also delegates payment gateway services to [gregomebije1/payment_gateway_settlement_engine](https://github.com/gregomebije1/payment_gateway_settlement_engine)
 
-The project focuses on backend engineering challenges that arise when financial operations span multiple services: transaction consistency, duplicate requests, concurrent operations, external service failures, compliance limits and asynchronous processing.
+The project focuses on backend engineering challenges that arise when financial operations span multiple services: transaction consistency, duplicate requests, concurrent operations, external service failures, and asynchronous processing.
 
 - If one service succeeds and another fails, what should happen next? Which compensation actions are safe to retry?
 
@@ -23,7 +23,6 @@ The project focuses on backend engineering challenges that arise when financial 
 - Separate customer-facing wallet operations from authoritative ledger accounting.
 - Design transaction workflows that remain understandable and recoverable when downstream services fail.
 - Prevent duplicate requests from causing unintended financial operations.
-- Enforce transaction limits based on customer verification tiers.
 - Support integrations with payment providers and external service networks.
 - Define clear API contracts and test important failure and concurrency scenarios.
 
@@ -52,7 +51,7 @@ flowchart TD
 | Compliance layer | Apply verification-tier and transaction-limit rules |
 | Idempotency layer | Identify repeated requests and prevent duplicate execution |
 | Transaction orchestrator | Coordinate multi-stage operations and recovery |
-| Double-entry ledger | Maintain authoritative financial postings and balances |
+| Double-entry ledger | Integrate authoritative financial postings and balances |
 | Payment and settlement services | Integrate payment collection, clearing and settlement |
 | Event publishing | Communicate transaction outcomes to downstream consumers |
 
@@ -262,10 +261,16 @@ Run automated tests:
 ./mvnw test
 ```
 
-Start the application:
+Start the application(requires Ledger service and Payment gateway service):
 
 ```bash
 ./mvnw spring-boot:run
+```
+
+Start the application without tests:
+
+```bash
+./mvnw spring-boot:run -DskipTests
 ```
 
 These commands assume the corresponding Maven configuration and application entry point are present. Configure required database connections and secrets using environment-specific configuration rather than committed credentials.
@@ -287,55 +292,3 @@ Potential areas for further development include:
 This project explores the backend engineering principles required to coordinate financial operations across independently failing services, with particular attention to accounting boundaries, idempotency, concurrency, workflow recovery and reliable API behaviour.
 
 The goal is to make financial workflows explicit, testable and easier to reason about as system complexity grows.
-====================
-
-## Commands
-
-docker compose up -d 
-docker compose down -v
-docker exec -it dev-postgres psql -U postgres
-\c wallet_engine
-
-psql -h localhost -p 5432 -U postgres
-
-
-----
-./mvnw clean package -DskipTests
-----
-
-./mvnw test
-./mvnw spring-boot:run
-./mvnw spring-boot:run -DskipTests
-
-./mvnw clean test-compile
-
------
-```
-<dependency>
-    <groupId>org.springframework.boot</groupId>
-    <artifactId>spring-boot-devtools</artifactId>
-    <scope>runtime</scope>
-    <optional>true</optional>
-</dependency>
-```
-./mvnw spring-boot:run
-sudo apt install entr
-find src/main -name "*.java" | entr -r ./mvnw compile
------------
-
-
-    @Builder.Default
-    @Column(nullable = false)
-    @jakarta.persistence.Version
-    private int version = 0;
-
-    
-============
-DROP TABLE IF EXISTS flyway_schema_history CASCADE;
-DROP TABLE IF EXISTS services CASCADE;
-DROP TABLE IF EXISTS service_providers CASCADE;
-DROP TABLE IF EXISTS bank_accounts CASCADE;
-DROP TABLE IF EXISTS banks CASCADE;
-DROP TABLE IF EXISTS wallets CASCADE;
-DROP TABLE IF EXISTS users CASCADE;
-DROP TABLE IF EXISTS compliance_limits CASCADE;

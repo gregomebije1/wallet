@@ -39,7 +39,7 @@ public class LoginController {
     @PostMapping("/register")
     ResponseEntity<?> create(@Valid @RequestBody CreateUserRequest request) {
          return ResponseEntity.status(HttpStatus.CREATED)
-            .body(Map.of("status", "success", "data", authenticationService.register(request)));
+            .body(Map.of("status", "success", "data", authenticationService.registerUser(request)));
     }
 
     @PostMapping("/login")

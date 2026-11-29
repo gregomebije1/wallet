@@ -24,6 +24,7 @@ import com.gregomebije.wallet.service.LedgerTokenService;
 import com.gregomebije.wallet.integration.LedgerClient;
 
 
+
 @Service
 //  Orchestrating the Workflow in a Wallet Service
 public class WalletService {
@@ -88,45 +89,26 @@ public class WalletService {
     }
 
     public String captureDeposit(String idempotencyKey, String chargeId) {
-        return walletRepository.captureDeposit(idempotencyKey, chargeId);
+
+        return walletRepository.captureDeposit(
+            idempotencyKey, 
+            chargeId,
+            accountRepository.findByAccountCode("W300").get().getId().toString(),
+            accountRepository.findByAccountCode("W100").get().getId().toString(),
+            accountRepository.findByAccountCode("W200").get().getId().toString());
     }
 
-    public String settleGateway(String idempotencyKey, GatewayWebhookEvent event) {
-        return walletRepository.settleGateway(
-                            idempotencyKey,
-                            event.charge_id(),
-                            event.gross(),
-                            event.fee(),
-                            event.net()
-                    );
+    public String gatewaySettlement(String idempotencyKey, GatewayWebhookEvent event) {
+        return walletRepository.gatewaySettlement(
+            idempotencyKey,
+            event.charge_id(),
+            event.gross(),
+            event.fee(),
+            event.net(),
+            accountRepository.findByAccountCode("W010").get().getId().toString(),
+            accountRepository.findByAccountCode("W210").get().getId().toString(),
+            accountRepository.findByAccountCode("W300").get().getId().toString());
     }
-    /*
-        
-        //4. Ledger Entries
-        String g100AccountId = accountRepository.findByName("Processor Receivable").get().getAccountId();
-        String g200AccountId = accountRepository.findByName("Merchant Settlement Payable").get().getAccountId();
-        String g300AccountId = accountRepository.findByName("Processing Fee Revenue").get().getAccountId();
-
-        String dep2 = "d0000000-0000-0000-0000-000000000002";
-       // 4. Enqueue Balanced Double-Entry Ledger SECOND using LedgerClient records directly
-        var transactionRequest = new CreateTransactionRequest(
-                "Wallet funding captured",
-                dep2,
-                List.of(
-                        new LedgerLine(UUID.fromString(g100AccountId), LedgerLineType.DEBIT, 10300L, 0L),   // Debit G100: 10300
-                        new LedgerLine(UUID.fromString(g200AccountId), LedgerLineType.CREDIT, 0L, 10150L),  // Credit G200: 10150
-                        new LedgerLine(UUID.fromString(g300AccountId), LedgerLineType.CREDIT, 0L, 150L)     // Credit G300: 150
-                )
-        );
-        //Todo: I need to match this.tenantId and request.tenantId()
-        //this.tenantId = 'payment_gateway_tenant' but request.tenantId = "a UUID"
-        outboxRepository.save(
-                new Outbox(UUID.fromString(request.tenantId()), "ledger", "/api/v1/ledgers/transactions", dep2, transactionRequest)
-               
-        );
-
-
-        */
     
 
     public TransactionResponse transactions(String transactionId) {

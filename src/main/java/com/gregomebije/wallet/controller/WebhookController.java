@@ -90,7 +90,7 @@ public class WebhookController {
                         yield "MISSING_AMOUNTS";
                         
                     }
-                    yield walletService.settleGateway(idempotencyKey, event);
+                    yield walletService.gatewaySettlement(idempotencyKey, event);
                 }
 
                 default -> "IGNORED";
