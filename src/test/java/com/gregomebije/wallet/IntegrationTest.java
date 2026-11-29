@@ -1,4 +1,4 @@
-package com.gregomebije.ledger;
+package com.gregomebije.wallet;
 
 import com.gregomebije.wallet.integration.LedgerClient;
 import com.gregomebije.wallet.dto.Models.*;
@@ -39,7 +39,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 @AutoConfigureMockMvc
 @Testcontainers
 @TestMethodOrder(MethodOrderer.OrderAnnotation.class)
-class LedgerSystemIntegrationTests {
+class IntegrationTest {
 
     @Container
     static PostgreSQLContainer postgres = new PostgreSQLContainer("postgres:16-alpine");
@@ -190,19 +190,6 @@ class LedgerSystemIntegrationTests {
     // =====================================================================
     // 1. Registration & login
     // =====================================================================
-    /*
-    @Test @Order(1) @DisplayName("Ledger System Onboarding: register user, login, setup accounts")
-    void LedgerSystemOnboarding() throws Exception {
-        MvcResult r = mockMvc.perform(get("/api/wallet/v1/api/wallet/v1/setup")
-                .contentType(MediaType.APPLICATION_JSON))
-                .andExpect(status().isCreated()).andReturn();
-        String ledgerToken = r.getResponse().getContentAsString();
-        assertThat(ledgerToken).isEqualTo("Setup complete");
-    }
-    */
-
-   
-
     @Test @Order(1) @DisplayName("Ledger System Onboarding: register user, login, setup accounts")
     void onboard() {
         String suffix = UUID.randomUUID().toString().substring(0, 8);
@@ -223,7 +210,7 @@ class LedgerSystemIntegrationTests {
         //walletToken = login("johndoe@wallet.com", "password");
     }
 
-    /*
+    
     @Test @Order(3) @DisplayName("Login with wrong password -> 400")
     void badLogin() throws Exception {
         mockMvc.perform(post("/api/wallet/v1/login").contentType(MediaType.APPLICATION_JSON)
@@ -236,6 +223,7 @@ class LedgerSystemIntegrationTests {
                 .andExpect(status().isBadRequest());
     }
 
+    /*
     @Test @Order(4) @DisplayName("Register: creates user and returns wallet id")
     void registerUsers() throws Exception {
         walletA = register(emailA);
@@ -307,6 +295,7 @@ class LedgerSystemIntegrationTests {
                 .andExpect(jsonPath("$.createdAt").exists());
     }
 
+    
     @Test @Order(11) @DisplayName("Deposit: replaying an idempotency key does not create a second deposit")
     void depositIdempotent() throws Exception {
         String key = uuid();
