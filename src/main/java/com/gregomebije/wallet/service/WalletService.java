@@ -81,7 +81,6 @@ public class WalletService {
 
         ServiceProvider sp = serviceProviderRepository.findByName("FUNDING")
             .orElseThrow(() -> new IllegalArgumentException("Servie provider not found"));
-
          return walletRepository.createDeposit(
                 idempotencyKey,
                 request,

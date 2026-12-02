@@ -41,7 +41,7 @@ public class OutboxPoller {
             LedgerClient ledgerClient,
             LedgerTokenService ledgerTokenService,
             JsonMapper jsonMapper, 
-            @Value("${services.ledger.tenant-id}") String tenantId) {
+            @Value("${wallet.ledger.tenant-id}") String tenantId) {
         this.outboxRepository = outboxRepository;
         this.gatewayRestClient = gatewayRestClient;
         this.ledgerClient = ledgerClient;
