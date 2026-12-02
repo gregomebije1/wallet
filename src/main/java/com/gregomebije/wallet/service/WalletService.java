@@ -57,9 +57,9 @@ public class WalletService {
             LedgerClient ledgerClient,
             LedgerTokenService ledgerTokenService,
             JsonMapper jsonMapper, 
-            @Value("${services.ledger.tenant-id}") String ledgerServiceTenantId,
+            @Value("${wallet.ledger.tenant-id}") String ledgerServiceTenantId,
             PasswordEncoder passwordEncoder,
-            @Value("${services.gateway.charges.url}") String gatewayChargesUrl,
+            @Value("${gateway.charges.url}") String gatewayChargesUrl,
             ServiceProviderRepository serviceProviderRepository) {
         this.outboxRepository = outboxRepository;
         this.accountRepository = accountRepository;

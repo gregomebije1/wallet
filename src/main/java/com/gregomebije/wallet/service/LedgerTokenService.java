@@ -28,9 +28,9 @@ public class LedgerTokenService {
 
     public LedgerTokenService(
             LedgerClient ledgerClient,
-            @Value("${services.ledger.email}") String serviceEmail,
-            @Value("${services.ledger.password}") String servicePassword,
-            @Value("${services.ledger.token-ttl-minutes:50}") long ttlMinutes) {
+            @Value("${wallet.ledger.email}") String serviceEmail,
+            @Value("${wallet.ledger.password}") String servicePassword,
+            @Value("${wallet.ledger.token-ttl-minutes:50}") long ttlMinutes) {
         this.ledgerClient = ledgerClient;
         this.serviceEmail = serviceEmail;
         this.servicePassword = servicePassword;

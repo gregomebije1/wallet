@@ -2,7 +2,7 @@
 
 A Spring Boot and PostgreSQL service modelling the **customer-facing side of a digital wallet**: sign-up, deposits, transfers, purchases and balances. Money-moving steps are written as PostgreSQL functions and are made safe to repeat with an **idempotency key, an inbox and a transactional outbox**. Accounting entries are queued for an external double-entry ledger, and funding goes through an external payment gateway.
 
-> **Status: work in progress.** The deposit (funding) path is the most complete part. Transfers, purchases, compliance limits and sagas have models or endpoints but are not finished. This README records what exists today and what is next. It is a portfolio project on a single service and a single PostgreSQL instance, not production-deployed and not a certified banking system.
+> **Status: work in progress.** The deposit (funding) path is the most complete part. Transfers, purchases, compliance limits and sagas have models or endpoints but are not finished.
 
 ## Why it exists
 
@@ -43,7 +43,6 @@ Legend: ✅ built · 🟡 in progress (partly built) · 🔲 planned
 | Saga states (`STARTED`, `LEDGER_HOLD_SUCCESS`, `VENDOR_CALL_SUCCESS`, `COMPLETED`, `FAILED`, `COMPENSATING`) | 🟡 | enum, DB type and `SagaFailedException` exist; no orchestrator yet |
 | Provider cost/markup calculation | 🟡 | `ServiceProvider` (`BigDecimal`, kobo) |
 | Tests | ✅ | `IntegrationTest` (38 tests) and `LedgerClientTest` (7) on Testcontainers PostgreSQL; `OnboardingServiceTests` (5) |
-| Redis, Kafka | 🔲 | connection properties only; no dependency or code |
 | Webhook timestamp / replay window | 🔲 | |
 | Parallel-spend test | 🔲 | none exists |
 | Reconciliation of uncertain outcomes; metrics and tracing | 🔲 | |

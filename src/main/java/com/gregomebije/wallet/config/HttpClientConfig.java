@@ -23,7 +23,7 @@ public class HttpClientConfig {
     public RestClient ledgerRestClient(
             RestClient.Builder builder,
             JdkClientHttpRequestFactory requestFactory,
-            @Value("${services.ledger.base-url}") String baseUrl) {
+            @Value("${ledger.base-url}") String baseUrl) {
         return builder.clone()
                 .baseUrl(baseUrl)
                 .requestFactory(new BufferingClientHttpRequestFactory(requestFactory))
@@ -35,7 +35,7 @@ public class HttpClientConfig {
     public RestClient gatewayRestClient(
             RestClient.Builder builder,
             JdkClientHttpRequestFactory requestFactory,
-            @Value("${services.gateway.base-url}") String baseUrl) {
+            @Value("${gateway.base-url}") String baseUrl) {
         return builder.clone()
                 .baseUrl(baseUrl)
                 .requestFactory(new BufferingClientHttpRequestFactory(requestFactory))

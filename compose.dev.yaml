@@ -1,0 +1,8 @@
+services:
+  db:
+    image: postgres:18
+    environment:
+      POSTGRES_DB: wallet       
+      POSTGRES_PASSWORD: postgres
+    ports: ["5432:5432"]
+    mem_limit: 256m

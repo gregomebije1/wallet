@@ -26,8 +26,8 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 @SpringBootTest(
         webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT,
         properties = {
-                "services.ledger.base-url=http://localhost:8081",
-                "services.gateway.base-url=http://localhost:8082"
+                "ledger.base-url=http://localhost:8081",
+                "gateway.base-url=http://localhost:8082"
         })
 
 @Testcontainers
