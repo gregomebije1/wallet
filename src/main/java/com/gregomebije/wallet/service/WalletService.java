@@ -84,7 +84,8 @@ public class WalletService {
          return walletRepository.createDeposit(
                 idempotencyKey,
                 request,
-                sp.getCost(request.amount()));
+                sp.getCost(request.amount()),
+                gatewayChargesUrl);
     }
 
     public String captureDeposit(String idempotencyKey, String chargeId) {

@@ -179,7 +179,8 @@ CREATE OR REPLACE FUNCTION fn_create_deposit(
     p_idemp_key UUID,
     p_wallet_id UUID,
     p_amount BIGINT,
-    p_fee BIGINT
+    p_fee BIGINT,
+    p_path VARCHAR(64) -- '/gateway/v1/charges'
 )
 RETURNS TABLE (
     idempotency_key UUID,
@@ -202,7 +203,7 @@ BEGIN
         RETURNING wallet_transactions.idempotency_key, wallet_transactions.amount, wallet_transactions.fee
     )
     INSERT INTO outbox (target, path, idempotency_key, body)
-    SELECT 'gateway', '/gateway/v1/charges', t.idempotency_key,
+    SELECT 'gateway', p_path, t.idempotency_key,
            jsonb_build_object('charge_id', t.idempotency_key, 'amount', t.amount + t.fee)
     FROM t;
 
@@ -220,6 +221,143 @@ $$;
 --    '65d9f3ef-3a42-405b-ae97-405b5b9ab272'::UUID,
 --    10000,
 --    300);
+
+
+-------
+
+
+DROP FUNCTION IF EXISTS fn_capture_deposit;
+CREATE OR REPLACE FUNCTION fn_capture_deposit(
+    p_msg_id UUID,       -- From Idempotency-Key header (e.g. e0000000-...-0001)
+    p_charge_id UUID,     -- From body.charge_id (e.g. d0000000-...-0001) 
+    fund_receivable_acc_id VARCHAR(64),
+    cust_avail_acc_id VARCHAR(64),
+    fee_revenue_acc_id VARCHAR(64)
+)
+RETURNS TEXT
+LANGUAGE plpgsql
+AS $$
+DECLARE
+    v_wallet_id UUID;
+    v_amount BIGINT;
+    v_fee BIGINT;
+BEGIN
+    -- 1. Inbox idempotency guard (tracks webhook message delivery)
+    INSERT INTO inbox (message_id)
+    VALUES (p_msg_id)
+    ON CONFLICT (message_id) DO NOTHING;
+
+    IF NOT FOUND THEN
+        RETURN 'DUPLICATE';
+    END IF;
+
+    -- 2. Transition deposit to SUCCESS using p_charge_id (not p_msg_id!)
+    UPDATE wallet_transactions
+    SET service_status = 'SUCCESS'
+    WHERE idempotency_key = p_charge_id
+      AND service_status = 'PENDING'
+    RETURNING wallet_id, amount, fee
+    INTO v_wallet_id, v_amount, v_fee;
+
+    IF NOT FOUND THEN
+        RAISE EXCEPTION 'Deposit % not found or not PENDING', p_charge_id;
+    END IF;
+
+    -- 3. Credit wallet available balance
+    UPDATE wallets
+    SET available = available + v_amount
+    WHERE id = v_wallet_id;
+
+    IF NOT FOUND THEN
+        RAISE EXCEPTION 'Wallet % not found', v_wallet_id;
+    END IF;
+
+    -- 4. Enqueue double-entry ledger lines (p_charge_id is now UUID, matching enqueue_entry)
+    PERFORM enqueue_entry(
+        p_charge_id,
+        'wallet',
+        'Deposit captured',
+        ARRAY[
+            eline(fund_receivable_acc_id, NULL, v_amount + v_fee, 0),
+            eline(cust_avail_acc_id, v_wallet_id, 0, v_amount),
+            eline(fee_revenue_acc_id, NULL, 0, v_fee)
+        ]
+    );
+
+    RETURN 'CAPTURED';
+END;
+$$;
+
+-----------------
+DROP FUNCTION IF EXISTS fn_deposit_captured;
+CREATE OR REPLACE FUNCTION fn_deposit_captured (
+    p_msg_id UUID,       -- From Idempotency-Key header (e.g. e0000000-...-0001)
+    p_charge_id UUID,     -- From body.charge_id (e.g. d0000000-...-0001) 
+    fund_receivable_acc_id VARCHAR(64),
+    cust_avail_acc_id VARCHAR(64),
+    fee_revenue_acc_id VARCHAR(64)
+)
+RETURNS TEXT
+LANGUAGE plpgsql
+AS $$
+DECLARE
+    v_wallet_id UUID;
+    v_amount BIGINT;
+    v_fee BIGINT;
+BEGIN
+    -- 1. Inbox idempotency guard (tracks webhook message delivery)
+    INSERT INTO inbox (message_id)
+    VALUES (p_msg_id)
+    ON CONFLICT (message_id) DO NOTHING;
+
+    IF NOT FOUND THEN
+        RETURN 'DUPLICATE';
+    END IF;
+
+    -- 2. Transition deposit to SUCCESS using p_charge_id (not p_msg_id!)
+    UPDATE wallet_transactions
+    SET service_status = 'SUCCESS'
+    WHERE idempotency_key = p_charge_id
+      AND service_status = 'PENDING'
+    RETURNING wallet_id, amount, fee
+    INTO v_wallet_id, v_amount, v_fee;
+
+    IF NOT FOUND THEN
+        RAISE EXCEPTION 'Deposit % not found or not PENDING', p_charge_id;
+    END IF;
+
+    -- 3. Credit wallet available balance
+    UPDATE wallets
+    SET available = available + v_amount
+    WHERE id = v_wallet_id;
+
+    IF NOT FOUND THEN
+        RAISE EXCEPTION 'Wallet % not found', v_wallet_id;
+    END IF;
+
+    -- 4. Enqueue double-entry ledger lines (p_charge_id is now UUID, matching enqueue_entry)
+    PERFORM enqueue_entry(
+        p_charge_id,
+        'wallet',
+        'Deposit captured',
+        ARRAY[
+            eline(fund_receivable_acc_id, NULL, v_amount + v_fee, 0),
+            eline(cust_avail_acc_id, v_wallet_id, 0, v_amount),
+            eline(fee_revenue_acc_id, NULL, 0, v_fee)
+        ]
+    );
+
+    RETURN 'CAPTURED';
+END;
+$$;
+
+-------
+--DROP FUNCTION IF EXISTS fn_capturfn_deposit_capturede_deposit(UUID, VARCHAR);
+
+--SELECT fn_deposit_captured(
+--    'f0000000-0000-0000-0000-000000000002'::UUID, -- p_msg_id (Idempotency-Key header)
+--    'f0000000-0000-0000-0000-000000000001'::UUID  -- p_charge_id (body.charge_id)
+--);
 
 
 -------
@@ -276,3 +414,55 @@ $$;
 --    150,                                          -- p_fee
 --    10150                                         -- p_net
 --);
+
+-----
+DROP FUNCTION IF EXISTS fn_p2p_transfer;
+CREATE OR REPLACE FUNCTION fn_p2p_transfer(
+    p_indempotency_key UUID,       -- From Idempotency-Key header (:msg2) -> also used as entry_id
+    wallet1_id UUID,
+    wallet2_id UUID,
+    p_amount BIGINT,      -- 2500
+    customer_available VARCHAR(64), 
+    gateway_fees_expense VARCHAR(64), 
+    funding_receivable VARCHAR(64)
+)
+RETURNS TEXT
+LANGUAGE plpgsql
+AS $$
+BEGIN
+    INSERT INTO wallet_txns (id, wallet_id, kind, amount, counterparty_wallet_id, status)
+    VALUES (p_indempotency_key, wallet1_id, 'P2P', amount, wallet2_id, 'SUCCESS') ON CONFLICT (id) DO NOTHING;
+    -- 0 rows => retry of a finished transfer: ROLLBACK, return the stored result
+    SELECT id FROM wallets WHERE id IN (wallet1_id, wallet2_id) ORDER BY id FOR UPDATE;
+    UPDATE wallets SET available = available - p_amount
+    WHERE id = wallet1_idAND available >= p_amount;       -- 0 rows => INSUFFICIENT_FUNDS, ROLLBACK
+    UPDATE wallets SET available = available + p_amount WHERE id = wallet2_id;
+    SELECT enqueue_entry(p_indempotency_key, 'wallet', 'P2P transfer',
+    ARRAY[eline(customer_available, wallet1_id, p_amount, 0), 
+        eline(customer_available, wallet2_id, 0, p_amount)]);
+    --COMMIT;
+END;
+$$;
+
+
+--e6	C1 Hold placed	Wallet	wallet	W100[w1] $10.00	W110[w1] $10.00
+-- [Wallet DB]
+--C1. Place the hold (POST /wallet/v1/purchases
+BEGIN;
+INSERT INTO wallet_txns (id, wallet_id, kind, amount, status)
+VALUES (:vas1, :w1, 'VAS', 1000, 'PENDING') ON CONFLICT (id) DO NOTHING;  -- 0 rows => retry, ROLLBACK
+UPDATE wallets SET available = available - 1000, held = held + 1000
+WHERE id = :w1 AND available >= 1000;       -- 0 rows => reject, ROLLBACK
+SELECT enqueue_entry(:e6, 'wallet', 'Hold placed',
+  ARRAY[eline('W100', :w1, 1000, 0), eline('W110', :w1, 0, 1000)]);
+INSERT INTO outbox (target, path, idempotency_key, body)
+VALUES ('gateway', '/gateway/v1/payouts', :vas1,
+        jsonb_build_object('payout_id', :vas1, 'amount', 1000));
+COMMIT;
+
+
+
+
+--e7	C2a Payout done	Wallet	wallet	W110[w1] $10.00	W400 $10.00
+
+-- e8	C2b Hold released	Wallet	wallet	W110[w1] $10.00	W100[w1] $10.00

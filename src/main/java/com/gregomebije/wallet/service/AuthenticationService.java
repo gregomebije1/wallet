@@ -98,8 +98,8 @@ public class AuthenticationService {
     public String setup() {
 
         ledgerClient.registerUser(new CreateLedgerUserRequest(ledgerServiceEmail, ledgerServicePassword, ".", "."));
-        ledgerClient.registerTenant(new CreateTenantRequest(ledgerServiceEmail, ledgerServiceTenantId, "Mangital ltd"));
-        String token = ledgerClient.login(new LoginRequest(ledgerServiceTenantId, ledgerServiceEmail, "password"));
+        ledgerClient.registerTenant(new CreateTenantRequest(ledgerServiceEmail, ledgerServiceTenantId, ledgerServiceTenantId));
+        String token = ledgerClient.login(new LoginRequest(ledgerServiceTenantId, ledgerServiceEmail, ledgerServicePassword));
 
         //String token = ledgerTokenService.getTokenForTenant(this.ledgerServiceTenantId).toString();
 

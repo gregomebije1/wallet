@@ -40,6 +40,26 @@ public class WebhookController {
         this.objectMapper = objectMapper;
     }
 
+    /*
+    POST /wallet/v1/webhooks/gateway (called by the Gateway; handled by A3, A6, C2a, C2b). The Idempotency-Key is the message id (the inbox key). The signature proves the sender.
+
+    POST /wallet/v1/webhooks/gateway
+    Idempotency-Key: e0000000-…-0001
+    X-Signature: sha256=9f2c…
+
+    { "type": "charge.captured", "charge_id": "d0000000-…-0001" }          -- msg1, step A3
+    { "type": "settlement.paid", "charge_id": "d0000000-…-0001",
+    "gross": 10300, "fee": 150, "net": 10150 }                           -- msg2, step A6
+    { "type": "payout.succeeded", "payout_id": "d0000000-…-0003" }          -- msg3, step C2a
+    { "type": "payout.failed", "payout_id": "d0000000-…-0003",
+    "reason": "vendor_unreachable" }                                       -- msg4, step C2b
+
+    200 OK  {"received": true}
+    -- duplicate delivery: 200 OK {"received": true, "duplicate": true}   (inbox guard, nothing changes)
+    -- bad signature:      401  {"error": {"code": "invalid_signature"}}
+    -- database error:     503  (Gateway's relay retries with the same key)
+
+    */
     @PostMapping("/gateway")
     /*
         curl -X POST http://localhost:8080/wallet/v1/webhooks/gateway \

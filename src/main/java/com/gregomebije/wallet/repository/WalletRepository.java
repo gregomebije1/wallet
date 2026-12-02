@@ -45,14 +45,16 @@ public class WalletRepository {
         return wallet;
     }
 
-    public DepositResponse createDeposit(String idempotencyKey, DepositRequest request, long fee) {
-        String sql = "SELECT * FROM fn_create_deposit( :idempKey, :walletId, :amount, :fee)";
+    public DepositResponse createDeposit(String idempotencyKey, 
+        DepositRequest request, long fee, String gatewayUrlPath) {
+        String sql = "SELECT * FROM fn_create_deposit( :idempKey, :walletId, :amount, :fee, :gatewayUrlPath)";
 
         return jdbcClient.sql(sql)
                 .param("idempKey", UUID.fromString(idempotencyKey))
                 .param("walletId", UUID.fromString(request.walletId()))
                 .param("amount", request.amount())
                 .param("fee", fee)
+                .param("gatewayUrlPath", gatewayUrlPath)
                 .query((rs, rowNum) -> {
                     long amt = rs.getLong("amount");
                     long f = rs.getLong("fee");
